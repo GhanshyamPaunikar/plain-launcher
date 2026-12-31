@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="local.plain" android:versionCode="23" android:versionName="3.2">
+    <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="34" />
+    <!-- Granted once from the Mac; only used to switch the greyscale filter. No internet permission on purpose. -->
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Steps only, for the walking reward. -->
+    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <queries>
+        <provider android:authorities="com.oneplus.weather.ContentProvider" />
+        <package android:name="net.oneplus.weather" />
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+    <application android:label="Plain" android:icon="@drawable/icon" android:allowBackup="false" android:theme="@style/Plain">
+        <activity android:name=".HomeActivity" android:exported="true" android:launchMode="singleTask"
+            android:clearTaskOnLaunch="true" android:stateNotNeeded="true" android:resumeWhilePausing="true"
+            android:excludeFromRecents="true" android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+        <activity android:name=".LockActivity" android:exported="false" android:launchMode="singleInstance"
+            android:taskAffinity="local.plain.lock" android:excludeFromRecents="true"
+            android:showWhenLocked="true" android:screenOrientation="portrait" />
+        <activity android:name=".CalmActivity" android:exported="false" android:launchMode="singleInstance"
+            android:taskAffinity="local.plain.calm" android:excludeFromRecents="true" android:screenOrientation="portrait" />
+        <activity android:name=".TimerActivity" android:exported="false" android:launchMode="singleInstance"
+            android:taskAffinity="local.plain.timer" android:excludeFromRecents="true" android:screenOrientation="portrait"
+            android:showWhenLocked="true" android:turnScreenOn="true" />
+        <receiver android:name=".Admin" android:exported="true" android:label="Plain" android:permission="android.permission.BIND_DEVICE_ADMIN">
+            <meta-data android:name="android.app.device_admin" android:resource="@xml/admin" />
+            <intent-filter><action android:name="android.app.action.DEVICE_ADMIN_ENABLED" /></intent-filter>
+        </receiver>
+        <receiver android:name=".TimerActivity$Done" android:exported="false" />
+        <service android:name=".GuardService" android:exported="true" android:label="Plain: colour and Instagram limit"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter><action android:name="android.accessibilityservice.AccessibilityService" /></intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/guard" />
+        </service>
+    </application>
+</manifest>

@@ -1,0 +1,10 @@
+<resources>
+    <string name="guard">Sees which app is open so it can switch colour on for the apps you chose, count Instagram time (app and website in Brave), show the Plain lock screen, and keep Strict mode on. Nothing is stored except today\'s Instagram minutes, and Plain has no internet access.</string>
+    <style name="Plain" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:statusBarColor">@android:color/black</item>
+        <item name="android:navigationBarColor">@android:color/black</item>
+        <item name="android:colorAccent">#FFFFFF</item>
+        <item name="android:forceDarkAllowed">false</item>
+    </style>
+</resources>

@@ -1,0 +1,7 @@
+# The signing key must stay private: anyone who has it can ship an "update" to Plain.
+*.keystore
+*.jks
+*.apk
+*.idsig
+designs/
+.DS_Store
