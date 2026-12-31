@@ -1,0 +1,97 @@
+<!doctype html><meta charset="utf-8"><title>Plain: README images</title>
+<!-- Drawn with sample details, never from a real phone. ./docs/make.sh turns each section into a PNG. -->
+<style>
+*{box-sizing:border-box;margin:0}
+body{font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;font-weight:400;color:#fff;background:transparent;-webkit-font-smoothing:antialiased}
+section{display:none;position:relative;overflow:hidden}
+.card{background:#0c0c0c;border-radius:28px}
+.dim{color:#9a9a9a}.big{font-weight:300}
+/* The phone, in the app's own dp sizes. --z scales it. */
+.ph{width:411px;height:868px;zoom:var(--z,1);background:#000;border-radius:44px;position:relative;overflow:hidden;box-shadow:0 0 0 2px #3a3a3a,0 0 0 9px #161616,0 0 0 10px #2b2b2b}
+.in{position:absolute;inset:0;padding:44px 32px 26px;display:flex;flex-direction:column}
+.clock{font-size:88px;line-height:104px;letter-spacing:-3px;margin-left:-4px;font-weight:300}
+.ln{font-size:16px;line-height:32px;padding-left:4px;color:#e6e6e6}
+.row{display:flex;align-items:center;height:46px;font-size:16px;padding-left:4px}
+.sw{width:38px;height:21px;border:1.5px solid #9a9a9a;border-radius:11px;margin:0 18px 0 12px;position:relative}
+.sw:after{content:"";position:absolute;width:11px;height:11px;border-radius:50%;background:#9a9a9a;top:3.5px;left:4px}
+.sw.on{border-color:#fff}.sw.on:after{background:#fff;left:20px}
+.apps{margin-top:34px;font-size:27px;line-height:51.4px}
+.apps small{font-size:14.5px;color:#9a9a9a;margin-left:10px}
+.foot{margin-top:auto;display:flex;gap:14px;font-size:16px;line-height:48px}
+.dr{font-size:20px;line-height:51px}
+.az{position:absolute;right:15px;top:128px;bottom:18px;display:flex;flex-direction:column;justify-content:space-between;font-size:14px;text-align:center;font-weight:400}
+.toast{position:absolute;left:34px;right:34px;bottom:96px;background:#2c2c2c;border-radius:26px;padding:15px 22px;font-size:15px;text-align:center;font-weight:400}
+.dlg{position:absolute;left:26px;right:26px;top:310px;background:#3b3b3b;border-radius:4px;padding:24px 24px 16px;font-size:16px;line-height:23px;font-weight:400}
+.dlg b{display:block;font-size:20px;font-weight:500;margin-bottom:14px}
+.dlg div{display:flex;justify-content:flex-end;gap:26px;margin-top:26px;font-size:14px;font-weight:500;letter-spacing:.3px}
+.veil{position:absolute;inset:0;background:rgba(0,0,0,.6)}
+.shot{padding:12px;width:435px;height:892px}
+</style>
+<section id="banner" class="card" style="width:1600px;height:800px">
+  <div style="position:absolute;left:104px;top:228px">
+    <svg width="76" height="76" viewBox="0 0 48 48" style="margin-left:-19px"><path fill="#fff" d="M12 15h24v2H12zM12 23h16v2H12zM12 31h20v2H12z"/></svg>
+    <div class="big" style="font-size:150px;line-height:150px;letter-spacing:-7px;margin:14px 0 26px -8px">Plain</div>
+    <div style="font-size:35px;line-height:50px;color:#b8b8b8">A home screen that makes<br>your phone boring again.</div>
+  </div>
+  <div style="position:absolute;left:706px;top:92px" data-ph="home" data-z=".93"></div>
+  <div style="position:absolute;left:1130px;top:212px" data-ph="apps" data-z=".93"></div>
+</section>
+<section id="home" class="shot"><div data-ph="home"></div></section>
+<section id="apps" class="shot"><div data-ph="apps"></div></section>
+<section id="limit" class="shot"><div data-ph="limit"></div></section>
+<section id="strict" class="shot"><div data-ph="strict"></div></section>
+
+<section id="colour" class="card" style="width:1600px;height:820px">
+  <div style="position:absolute;left:96px;top:250px;width:420px">
+    <div class="big" style="font-size:66px;line-height:72px;letter-spacing:-2px">Grey until it matters.</div>
+    <div style="font-size:26px;line-height:40px;color:#b8b8b8;margin-top:28px">Apps lose their colour, so they lose their pull. Open the camera and it all comes back.</div>
+  </div>
+  <div style="position:absolute;left:640px;top:84px;filter:grayscale(1)" data-ph="feed" data-z=".93"></div>
+  <div style="position:absolute;left:1108px;top:84px" data-ph="camera" data-z=".93"></div>
+</section>
+
+<section id="slider" class="card" style="width:1600px;height:540px">
+  <div style="display:grid;grid-template-columns:repeat(3,1fr);height:100%;padding:0 50px" id="sl"></div>
+</section>
+
+<section id="way-out" class="card" style="width:1600px;height:440px;padding:78px 96px">
+  <div class="big" style="font-size:50px;letter-spacing:-1.4px">One way out, and it's slow</div>
+  <div style="display:flex;gap:8px;margin-top:62px;height:58px">
+    <div style="flex:48;background:#fff;border-radius:6px"></div><div style="flex:1;border:2px solid #fff;border-radius:6px"></div><div style="flex:9;background:linear-gradient(90deg,#fff 30%,rgba(255,255,255,0));border-radius:6px 0 0 6px"></div>
+  </div>
+  <div style="position:relative;font-size:25px;line-height:38px;margin-top:22px;height:90px">
+    <div style="position:absolute;left:0">You ask<br><span class="dim">Strict mode stays on for 24 hours</span></div>
+    <div style="position:absolute;right:236px;text-align:right">Off for 30 minutes<br><span class="dim">Change what you need</span></div>
+    <div style="position:absolute;right:0;text-align:right">On again<br><span class="dim">By itself</span></div>
+  </div>
+</section>
+<script>
+const names=["Calls","Messages","WhatsApp","Gmail","GPay","Spotify","Brave"];
+const home=(time,insta,extra="")=>`<div class="in"><div class="clock">${time}</div><div class="ln">Friday, 1 January&ensp;100%</div><div class="ln">18°&ensp;Sunny</div>
+<div class="row">Alarm 07:00<i class="sw on"></i>30 min<i class="sw"></i></div><div class="apps">${names.map(n=>`<div>${n}</div>`).join("")}<div>Instagram<small>${insta}</small></div></div>
+<div class="foot"><span>Camera</span><span>LinkedIn</span><span>Photos</span><span>Notes</span></div></div>${extra}`;
+const scene=(id)=>`<svg viewBox="0 0 400 520" preserveAspectRatio="xMidYMid slice" style="display:block;width:100%;height:100%">
+<defs><linearGradient id="s${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3f6fd8"/><stop offset=".45" stop-color="#f59a86"/><stop offset=".7" stop-color="#ffd27a"/></linearGradient>
+<linearGradient id="w${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7b26f"/><stop offset="1" stop-color="#1f6f8f"/></linearGradient></defs>
+<rect width="400" height="520" fill="url(#s${id})"/><circle cx="272" cy="262" r="38" fill="#fff3c9"/>
+<path d="M0 300 80 226l58 46 66-78 92 92 104-58v110H0z" fill="#8a5a9c"/><path d="M0 330 70 286l90 40 84-52 156 62v40H0z" fill="#5a3f80"/>
+<rect y="336" width="400" height="184" fill="url(#w${id})"/><g fill="#fff3c9" opacity=".75"><rect x="236" y="348" width="72" height="4" rx="2"/><rect x="248" y="364" width="50" height="4" rx="2"/><rect x="228" y="384" width="86" height="4" rx="2"/><rect x="256" y="406" width="34" height="4" rx="2"/></g>
+<path d="M0 452c70-34 128-26 196 6s132 30 204 2v60H0z" fill="#1d5c3f"/><path d="M0 486c90-30 190-10 400 10v24H0z" fill="#12402c"/>
+<g fill="#e8453c"><path d="M92 408h64l-12 18h-42z"/></g><path d="M122 342v62h-34z" fill="#fff"/><path d="M127 352v52h26z" fill="#ffd84d"/></svg>`;
+const S={
+ home:()=>home("10:24","15 min left,&ensp;640/2000 steps"),
+ limit:()=>home("16:08","done,&ensp;1240/2000 steps",`<div class="toast">Walk 760 more steps for 15 more minutes</div>`),
+ strict:()=>home("21:40","4 min left",`<div class="veil"></div><div class="dlg"><b>Strict mode is on</b>If you ask to switch it off, you wait 24 hours. Then it's off for 30 minutes and comes back by itself.<div><span>START THE 24 HOURS</span><span>KEEP IT ON</span></div></div>`),
+ apps:()=>`<div class="in" style="padding-top:48px"><div style="font-size:26px;line-height:40px;margin-bottom:18px">Search apps</div><div class="dr">${["Books","Brave","Calculator","Calendar","Calls","Camera","Chrome","Clock","Contacts","Docs","Drive","Files","Gallery","Gmail","Google"].map(n=>`<div>${n}</div>`).join("")}</div></div><div class="az">${[..."ABCDEFGHIKLMNOPRSTUVWXYZ"].map(l=>`<span>${l}</span>`).join("")}</div>`,
+ feed:()=>`<div style="position:absolute;inset:0;background:#f4f4f4;color:#111;padding-top:52px;font-weight:400"><div style="display:flex;gap:12px;padding:0 20px 18px">${["#ff5f6d","#3fa7ff","#ffb02e","#35c37d","#a56bff"].map(c=>`<i style="width:62px;height:62px;border-radius:50%;background:${c};box-shadow:0 0 0 3px #f4f4f4,0 0 0 5px ${c}"></i>`).join("")}</div>
+ <div style="display:flex;align-items:center;gap:12px;padding:10px 20px"><i style="width:36px;height:36px;border-radius:50%;background:#35c37d"></i><i style="width:120px;height:11px;border-radius:6px;background:#c4c4c4"></i></div><div style="height:500px">${scene("a")}</div>
+ <div style="padding:18px 20px;display:flex;gap:18px;align-items:center"><svg width="30" height="30" viewBox="0 0 24 24"><path fill="#ff3b52" d="M12 21C5 15 2 12 2 8a5 5 0 0 1 10-2 5 5 0 0 1 10 2c0 4-3 7-10 13z"/></svg><i style="width:210px;height:11px;border-radius:6px;background:#c4c4c4"></i></div><i style="display:block;margin-left:20px;width:300px;height:11px;border-radius:6px;background:#dcdcdc"></i></div>`,
+ camera:()=>`<div style="position:absolute;inset:64px 0 190px">${scene("b")}</div><div style="position:absolute;left:0;right:0;bottom:138px;text-align:center;font-size:15px;font-weight:400;color:#ffd84d">Photo</div>
+ <div style="position:absolute;left:50%;bottom:42px;width:78px;height:78px;margin-left:-39px;border-radius:50%;background:#fff;box-shadow:0 0 0 5px #000,0 0 0 8px #fff"></div><div style="position:absolute;left:46px;bottom:56px;width:50px;height:50px;border-radius:50%;overflow:hidden">${scene("c")}</div><div style="position:absolute;right:46px;bottom:56px;width:50px;height:50px;border-radius:50%;background:#262626"></div>`
+};
+document.querySelectorAll("[data-ph]").forEach(e=>{e.innerHTML=`<div class="ph" style="--z:${e.dataset.z||1}">${S[e.dataset.ph]()}</div>`});
+document.getElementById("sl").innerHTML=[["Top","Zen","Locks the phone for 1 hour and turns the screen off."],["Middle","Normal","Everyday use. Nothing extra happens."],["Bottom","Breathe","A 5-minute breathing exercise you can feel with your eyes shut."]].map(([p,n,d],i)=>`<div style="padding:70px 40px 0;display:flex;gap:40px;${i?"border-left:1px solid #262626":""}">
+ <svg width="92" height="440" viewBox="0 0 92 440" preserveAspectRatio="xMinYMin" style="flex:none"><path d="M0 1h34a30 30 0 0 1 30 30v409" fill="none" stroke="#5c5c5c" stroke-width="2"/><rect x="64" y="96" width="15" height="150" rx="7.5" fill="#1d1d1d" stroke="#5c5c5c" stroke-width="2"/><rect x="62" y="${[102,149,196][i]}" width="24" height="44" rx="7" fill="#fff"/></svg>
+ <div style="padding-top:84px"><div class="dim" style="font-size:24px">${p}</div><div style="font-weight:300;font-size:62px;line-height:78px;letter-spacing:-2px">${n}</div><div style="font-size:24px;line-height:36px;color:#b8b8b8;margin-top:14px;text-wrap:balance">${d}</div></div></div>`).join("");
+const s=document.getElementById(location.hash.slice(1)||"banner");s.style.display="block";
+</script>

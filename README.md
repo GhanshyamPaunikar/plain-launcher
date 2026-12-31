@@ -1,23 +1,54 @@
-# Plain
+<p align="center"><img src="docs/banner.png" alt="Plain: a home screen that makes your phone boring again. Two phones show a black screen with a clock and a short list of app names, and the full app list." width="100%"></p>
 
-A calm, text-only Android home screen that turns a smartphone into something close to a dumb phone. All your apps still work; they just stop pulling at you.
+<p align="center">
+  <a href="../../releases/latest/download/Plain.apk"><b>Download the APK</b></a> &nbsp;·&nbsp;
+  <a href="#install">Install</a> &nbsp;·&nbsp;
+  <a href="#before-you-turn-on-strict-mode">Strict mode</a> &nbsp;·&nbsp;
+  <a href="#build">Build it yourself</a>
+</p>
 
-Built for a OnePlus 7T on Android 12, and only tested there. It needs Android 10 or newer. Some features depend on OnePlus's own apps and its alert slider.
+Plain is an Android home screen for people who want their smartphone to act more like a dumb phone. All your apps still work. They just stop pulling at you.
 
-## What it does
+<table>
+  <tr>
+    <td width="25%"><img src="docs/home.png" alt="Home screen with the time, date, weather, alarm and timer switches, and a list of app names"></td>
+    <td width="25%"><img src="docs/apps.png" alt="The full app list with an A to Z strip on the right"></td>
+    <td width="25%"><img src="docs/limit.png" alt="Instagram marked as done, with a message to walk 760 more steps for 15 more minutes"></td>
+    <td width="25%"><img src="docs/strict.png" alt="A message saying Strict mode is on and takes 24 hours to switch off"></td>
+  </tr>
+  <tr>
+    <td valign="top"><b>Just words</b><br>Clock, weather, alarm, a 30-minute timer and the few apps you need.</td>
+    <td valign="top"><b>Swipe for the rest</b><br>Swipe left for every app. Slide down the A–Z strip to jump.</td>
+    <td valign="top"><b>Walk for more</b><br>Instagram gets 15 minutes a day. 2,000 steps earn 15 more.</td>
+    <td valign="top"><b>Hard to quit</b><br>Strict mode stops you from removing Plain in a weak moment.</td>
+  </tr>
+</table>
 
-- **Text-only home screen**: clock, weather, next alarm, a 30-minute timer and a short list of apps. Swipe left for all apps, with an A–Z strip.
-- **Black and white by default**: only the apps you choose open in colour. Any app turns to colour while it uses the camera.
-- **Instagram limit**: 15 minutes a day, in the app and on the website in Brave, Chrome and similar browsers. Walk 2,000 steps to earn 15 more.
-- **Strict mode** (off until you turn it on): Plain can't be uninstalled or switched off. To get out, you ask and then wait 24 hours.
-- **Alert slider** (OnePlus): top starts Zen Mode by itself and turns the screen off, middle is normal, bottom starts a 5-minute breathing exercise.
-- **Double-press power**: starts a voice chat in the Claude app, if it's installed.
+## Black and white, until you need colour
 
-Plain has no internet permission. Everything it remembers stays on the phone.
+<img src="docs/colour.png" alt="A social feed in grey next to a camera in full colour" width="100%">
+
+You choose which apps open in colour. Any app turns to colour while it uses the camera, so video calls and scanning to pay still look right.
+
+## The alert slider does more
+
+<img src="docs/slider.png" alt="Slider at the top starts Zen, in the middle is normal, at the bottom starts a breathing exercise" width="100%">
+
+This part is for OnePlus phones. Zen uses OnePlus's own Zen Mode, and you get 7 seconds to cancel. The breathing exercise looks like this, with a vibration that grows as you breathe in and fades as you breathe out:
+
+<p align="center"><img src="docs/breathe.svg" alt="A circle that grows for 4 seconds, holds for 4 and shrinks for 6" width="70%"></p>
+
+## Also inside
+
+- **Instagram's website counts too**, in Brave, Chrome and similar browsers.
+- **Press power twice** to start a voice chat in the Claude app, if it's installed.
+- **No internet permission.** Everything Plain remembers stays on the phone.
 
 ## Install
 
-1. Download `Plain.apk` from [Releases](../../releases) and install it.
+> Built for a OnePlus 7T on Android 12, and only tested there. It needs Android 10 or newer.
+
+1. Download [`Plain.apk`](../../releases/latest/download/Plain.apk) and install it.
 2. Press Home and choose **Plain**.
 3. Tap **Tap to turn on Plain in Accessibility** and turn Plain on. This is how it sees which app is open. On Android 13 or newer you may first need App info → ⋮ → **Allow restricted settings**.
 4. Turn on USB debugging, connect the phone to a computer with [adb](https://developer.android.com/tools/adb), and run these once:
@@ -36,7 +67,9 @@ Hold any app name to change what's on the home screen, choose colour apps, or tu
 
 ## Before you turn on Strict mode
 
-It is meant to be hard to undo. While it's on:
+<img src="docs/way-out.png" alt="You ask, Strict mode stays on for 24 hours, switches off for 30 minutes, then comes back by itself" width="100%">
+
+Strict mode is off until you turn it on, and it is meant to be hard to undo. While it's on:
 
 - Plain can't be uninstalled, and the Settings pages that could disable it close by themselves. That includes the whole **Device admin apps** list.
 - Automatic date and time stay on.
@@ -53,3 +86,5 @@ No Gradle. You need a Mac with Homebrew, `openjdk@17`, and the Android command-l
 ```
 
 This runs the checks in `test/`, then builds and signs `Plain.apk`. The first build creates your own `signing.keystore`. Keep it safe and private: updates only install over a copy signed with the same key.
+
+The pictures on this page are drawings with sample details, made from `docs/images.html` by `docs/make.sh`.

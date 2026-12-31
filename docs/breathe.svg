@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 460" width="800" height="460" role="img" aria-label="A circle that grows for 4 seconds, holds for 4 and shrinks for 6">
+<style>
+text{font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;font-weight:300;fill:#fff;text-anchor:middle;font-size:30px}
+.c{fill:#fff;fill-opacity:.14;stroke:#fff;stroke-width:2;vector-effect:non-scaling-stroke;transform-origin:400px 190px;animation:b 14s infinite}
+@keyframes b{0%{transform:scale(.42);animation-timing-function:ease-in-out}28.57%{transform:scale(1)}57.14%{transform:scale(1);animation-timing-function:ease-in-out}100%{transform:scale(.42)}}
+.t{opacity:0;animation:14s infinite step-end}.i{animation-name:i}.h{animation-name:h}.o{animation-name:o}
+@keyframes i{0%{opacity:1}28.57%,100%{opacity:0}}@keyframes h{0%{opacity:0}28.57%{opacity:1}57.14%,100%{opacity:0}}@keyframes o{0%{opacity:0}57.14%{opacity:1}100%{opacity:1}}
+@media (prefers-reduced-motion:reduce){.c,.t{animation:none}.i{opacity:1}}
+</style>
+<rect width="800" height="460" rx="28" fill="#000"/><circle class="c" cx="400" cy="190" r="140"/>
+<text class="t i" x="400" y="396">Breathe in</text><text class="t h" x="400" y="396">Hold</text><text class="t o" x="400" y="396">Breathe out</text>
+</svg>
