@@ -64,6 +64,7 @@ public class GuardService extends AccessibilityService {
             boolean on = getSystemService(DisplayManager.class).getDisplay(id).getState() == Display.STATE_ON;
             if (on == lit) return;
             lit = on;
+            if (on) handler.postDelayed(GuardService.this::takeBackHome, 500); // Plain may have restarted while the screen was off.
             switched(on);
         }
     };
@@ -108,7 +109,7 @@ public class GuardService extends AccessibilityService {
     };
     private final Runnable slider = this::sliderMoved;
     private static final String ZEN = "com.oneplus.brickmode";
-    private static final String ZEN_TIME = "1 minute";
+    private static final String ZEN_TIME = "60 minutes";
     private int zenTries;
     private boolean zenPressed;
     /** Presses Zen Mode's own start button, only after a slide to the top, and not if you slid back. */
@@ -168,6 +169,7 @@ public class GuardService extends AccessibilityService {
         SensorManager sensors = getSystemService(SensorManager.class);
         Sensor counter = sensors.getDefaultSensor(Sensor.TYPE_STEP_COUNTER);
         if (counter != null) sensors.registerListener(walk, counter, SensorManager.SENSOR_DELAY_NORMAL, 30_000_000);
+        lit = getSystemService(DisplayManager.class).getDisplay(Display.DEFAULT_DISPLAY).getState() == Display.STATE_ON;
         getSystemService(DisplayManager.class).registerDisplayListener(display, handler);
         Store.repair(this);
         for (String key : new String[]{android.provider.Settings.Global.AUTO_TIME, android.provider.Settings.Global.AUTO_TIME_ZONE})
