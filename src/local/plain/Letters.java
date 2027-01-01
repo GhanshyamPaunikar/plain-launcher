@@ -17,7 +17,6 @@ final class Letters extends View {
         super(c);
         this.jump = jump;
         paint.setTextAlign(Paint.Align.CENTER);
-        paint.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
         setContentDescription("Jump to letter");
     }
 
@@ -30,11 +29,13 @@ final class Letters extends View {
 
     @Override protected void onDraw(Canvas canvas) {
         if (letters.isEmpty()) return;
+        Look l = Ui.look(getContext());
+        paint.setTypeface(l.font.equals("light") ? Typeface.create("sans-serif", Typeface.NORMAL) : l.face);
         float step = (float) getHeight() / letters.size(), x = getWidth() - Ui.dp(getContext(), 20);
         float size = Math.min(step * 0.72f, Ui.dp(getContext(), 15));
         for (int i = 0; i < letters.size(); i++) {
             boolean on = i == active;
-            paint.setColor(on || active < 0 ? Ui.WHITE : Ui.DIM);
+            paint.setColor(on || active < 0 ? l.text : l.dim);
             paint.setTextSize(on ? Ui.dp(getContext(), 34) : size);
             // The letter under the finger steps out to the left so the thumb doesn't hide it.
             canvas.drawText(letters.get(i), on ? x - Ui.dp(getContext(), 34) : x, step * (i + 0.5f) + (on ? Ui.dp(getContext(), 12) : size * 0.36f), paint);

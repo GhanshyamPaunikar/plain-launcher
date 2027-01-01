@@ -6,9 +6,14 @@ import android.net.Uri;
 import java.time.*;
 import java.time.format.DateTimeFormatter;
 
-/** The weather OnePlus's own Weather app last fetched. Plain itself has no internet or location access. */
+/** The weather OnePlus's own Weather app last fetched. Plain itself has no internet or location access, so other phones don't show it. */
 final class Weather {
+    static final String APP = "net.oneplus.weather";
+
+    static boolean available(Context c) { return c.getPackageManager().resolveContentProvider("com.oneplus.weather.ContentProvider", 0) != null; }
+
     static String now(Context c) {
+        if (!available(c)) return "";
         try (Cursor q = c.getContentResolver().query(Uri.parse("content://com.oneplus.weather.ContentProvider/data"), null, null, null, null)) {
             if (q == null || !q.moveToFirst()) return "";
             // An old reading is worse than none.

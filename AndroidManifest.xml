@@ -1,24 +1,45 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="local.plain" android:versionCode="24" android:versionName="3.3">
+    package="local.plain" android:versionCode="25" android:versionName="4.0">
     <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="34" />
-    <!-- Granted once from the Mac; only used to switch the greyscale filter. No internet permission on purpose. -->
+    <!-- No internet permission on purpose. -->
+    <!-- Granted once from a computer; only used for black and white, and to keep Strict mode's own settings in place. -->
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
-    <!-- Steps only, for the walking reward. -->
+    <!-- Steps only, for the walking reward. Asked for when you switch that on. -->
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
+    <uses-permission android:name="android.permission.SET_WALLPAPER" />
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+    <uses-feature android:name="android.hardware.camera.flash" android:required="false" />
+    <uses-feature android:name="android.hardware.sensor.stepcounter" android:required="false" />
+    <uses-feature android:name="android.hardware.telephony" android:required="false" />
     <queries>
         <provider android:authorities="com.oneplus.weather.ContentProvider" />
         <package android:name="net.oneplus.weather" />
+        <package android:name="com.oneplus.brickmode" />
+        <package android:name="com.oneplus.deskclock" />
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
+        <intent>
+            <action android:name="android.media.action.STILL_IMAGE_CAMERA" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" />
+        </intent>
     </queries>
-    <application android:label="Plain" android:icon="@drawable/icon" android:allowBackup="false" android:theme="@style/Plain">
+    <application android:label="Plain" android:icon="@mipmap/icon" android:allowBackup="false" android:theme="@style/Plain">
         <activity android:name=".HomeActivity" android:exported="true" android:launchMode="singleTask"
             android:clearTaskOnLaunch="true" android:stateNotNeeded="true" android:resumeWhilePausing="true"
             android:excludeFromRecents="true" android:screenOrientation="portrait"
@@ -26,6 +47,28 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+        <!-- The icon in other launchers and in Plain's own list. -->
+        <activity android:name=".SettingsActivity" android:exported="true" android:label="Plain settings"
+            android:screenOrientation="portrait" android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.APPLICATION_PREFERENCES" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+        <activity android:name=".WelcomeActivity" android:exported="false" android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize" />
+        <!-- Lets Plain be chosen as the assistant app, which is what holding the power button opens. -->
+        <activity android:name=".AssistActivity" android:exported="true" android:theme="@android:style/Theme.NoDisplay"
+            android:excludeFromRecents="true" android:taskAffinity="" android:showWhenLocked="true">
+            <intent-filter>
+                <action android:name="android.intent.action.ASSIST" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
@@ -42,7 +85,8 @@
             <intent-filter><action android:name="android.app.action.DEVICE_ADMIN_ENABLED" /></intent-filter>
         </receiver>
         <receiver android:name=".TimerActivity$Done" android:exported="false" />
-        <service android:name=".GuardService" android:exported="true" android:label="Plain: colour and Instagram limit"
+        <!-- Strict mode recognises its own settings page by this label; keep it the same as in Fence.java. -->
+        <service android:name=".GuardService" android:exported="true" android:label="Plain: buttons, colour and limits"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter><action android:name="android.accessibilityservice.AccessibilityService" /></intent-filter>
             <meta-data android:name="android.accessibilityservice" android:resource="@xml/guard" />

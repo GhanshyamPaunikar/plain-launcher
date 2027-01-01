@@ -1,263 +1,245 @@
 package local.plain;
 
-import android.accessibilityservice.AccessibilityService;
+import android.accessibilityservice.*;
 import android.app.KeyguardManager;
 import android.content.*;
-import android.content.pm.LauncherApps;
+import android.content.pm.PackageManager;
 import android.hardware.*;
 import android.hardware.camera2.CameraManager;
 import android.hardware.display.DisplayManager;
-import android.view.Display;
 import android.media.AudioManager;
+import android.net.Uri;
 import android.os.*;
+import android.provider.Settings;
+import android.view.*;
 import android.view.accessibility.*;
-import android.widget.Toast;
 import java.util.*;
+import local.plain.rules.*;
 
-/** Follows the app in front: switches colour, counts Instagram time, shows the lock screen. */
+/** Listens to the buttons and follows the app in front: runs your actions, switches colour, counts limits and shows the lock screen. */
 public class GuardService extends AccessibilityService {
     static GuardService running;
-    private static final String BRAVE = "com.brave.browser";
+    final OnePlus oneplus = new OnePlus(this);
+    private final Fence fence = new Fence(this);
     private final Handler handler = new Handler(Looper.getMainLooper());
     private String front = "";
-    private boolean whatsappPhoto;
-    private final java.util.Set<String> camerasInUse = new java.util.HashSet<>();
-    private final CameraManager.AvailabilityCallback cameras = new CameraManager.AvailabilityCallback() {
-        @Override public void onCameraUnavailable(String id) { camerasInUse.add(id); colour(); }
-        @Override public void onCameraAvailable(String id) { camerasInUse.remove(id); colour(); }
-    };
-    private boolean instagram, wasZen, wasCalm;
-    private long since;
 
-    private final BroadcastReceiver screen = new BroadcastReceiver() {
-        @Override public void onReceive(Context c, Intent i) {
-            if (Intent.ACTION_SCREEN_OFF.equals(i.getAction())) {
-                setInstagram(false);
-                // This can arrive after Claude is already on its way up; don't push it aside.
-                if (SystemClock.elapsedRealtime() < ignoreUntil) return;
-                voiceWanted = false;
-                showLock();
-                goHome();
-            } else if (Intent.ACTION_USER_PRESENT.equals(i.getAction())) {
-                if (voiceWanted) { voiceWanted = false; startVoice(); }
-                check();
-            } else if (AudioManager.RINGER_MODE_CHANGED_ACTION.equals(i.getAction()) && !isInitialStickyBroadcast()) {
-                // Sliding from ring to silent passes through vibrate; wait for it to settle.
-                handler.removeCallbacks(slider);
-                handler.postDelayed(slider, 400);
-            }
+    @Override protected void onServiceConnected() {
+        running = this;
+        Migrate.run(this);
+        sound = sound();
+        IntentFilter f = new IntentFilter(Intent.ACTION_SCREEN_OFF);
+        f.addAction(Intent.ACTION_USER_PRESENT);
+        f.addAction(AudioManager.RINGER_MODE_CHANGED_ACTION);
+        registerReceiver(phone, f);
+        lit = screenOn();
+        getSystemService(DisplayManager.class).registerDisplayListener(display, handler);
+        getSystemService(CameraManager.class).registerAvailabilityCallback(cameras, handler);
+        Store.repair(this);
+        for (String key : new String[]{Settings.Global.AUTO_TIME, Settings.Global.AUTO_TIME_ZONE})
+            getContentResolver().registerContentObserver(Settings.Global.getUriFor(key), false, repair);
+        settingsChanged();
+        handler.postDelayed(this::takeBackHome, 700);
+    }
+
+    @Override public boolean onUnbind(Intent i) {
+        watch(Set.of());
+        Context app = getApplicationContext();
+        handler.postDelayed(() -> Store.repair(app), 1500); // If it was switched off in Settings.
+        if (running == this) {
+            running = null;
+            unregisterReceiver(phone);
+            getContentResolver().unregisterContentObserver(repair);
+            getSystemService(SensorManager.class).unregisterListener(walk);
+            getSystemService(DisplayManager.class).unregisterDisplayListener(display);
+            getSystemService(CameraManager.class).unregisterAvailabilityCallback(cameras);
         }
+        return super.onUnbind(i);
+    }
+    @Override public void onInterrupt() { }
+
+    private final android.database.ContentObserver repair = new android.database.ContentObserver(handler) {
+        @Override public void onChange(boolean self) { Store.repair(GuardService.this); }
     };
+
+    /** Asks Android for no more than the choices made in settings need. */
+    void settingsChanged() {
+        limits = Store.limits(this);
+        launchers = Apps.launchers(this);
+        volumeUp.map(mapped("volUp"), mapped("volUp2"), mapped("volUpHold"));
+        volumeDown.map(mapped("volDown"), mapped("volDown2"), mapped("volDownHold"));
+        boolean sites = false;
+        for (String app : limits.keySet()) sites |= !Sites.of(app).isEmpty();
+        AccessibilityServiceInfo i = getServiceInfo();
+        if (i != null) {
+            i.flags = volumeUp.mapped() || volumeDown.mapped() ? i.flags | AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS : i.flags & ~AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS;
+            // Changes inside a page only matter for websites with a limit and for Strict mode.
+            i.eventTypes = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED | (sites || Store.locked(this) ? AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED : 0);
+            setServiceInfo(i);
+        }
+        boolean steps = (Store.walking(this) || Store.get(this, "showSteps", false)) && checkSelfPermission("android.permission.ACTIVITY_RECOGNITION") == PackageManager.PERMISSION_GRANTED;
+        if (steps != walking) {
+            SensorManager m = getSystemService(SensorManager.class);
+            Sensor counter = m.getDefaultSensor(Sensor.TYPE_STEP_COUNTER);
+            walking = steps && counter != null && m.registerListener(walk, counter, SensorManager.SENSOR_DELAY_NORMAL, 30_000_000);
+            if (!steps) m.unregisterListener(walk);
+        }
+        colour();
+    }
+    private boolean mapped(String id) { return Triggers.mapped(this, id); }
+
+    // Running an action from a button
+
+    boolean onCall() { return getSystemService(AudioManager.class).getMode() != AudioManager.MODE_NORMAL; }
+    private boolean locked() { return getSystemService(KeyguardManager.class).isKeyguardLocked(); }
+
+    private String wanted = "";
+    void afterUnlock(String spec) { wanted = spec; }
+    /** Does it now, or as soon as the phone is unlocked if it needs that. */
+    void press(String spec) {
+        if (!locked() || Actions.worksLocked(spec)) { Actions.run(this, spec); return; }
+        afterUnlock(spec);
+        startActivity(new Intent(this, LockActivity.class).putExtra("unlock", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+    }
+
+    // Volume buttons. Android only passes these on while the screen is on.
+
+    private final Keys volumeUp = new Keys(what -> volume(what, "volUp", AudioManager.ADJUST_RAISE)), volumeDown = new Keys(what -> volume(what, "volDown", AudioManager.ADJUST_LOWER));
+    private final Set<Integer> taken = new HashSet<>();
+    private final Runnable keyUp = () -> tick(volumeUp, true), keyDown = () -> tick(volumeDown, false);
+
+    private void volume(int what, String id, int way) {
+        if (what == Keys.STEP) { getSystemService(AudioManager.class).adjustSuggestedStreamVolume(way, AudioManager.USE_DEFAULT_STREAM_TYPE, AudioManager.FLAG_SHOW_UI); return; }
+        if (what == Keys.HOLD) getSystemService(Vibrator.class).vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK));
+        press(Triggers.get(this, id + (what == Keys.TWICE ? "2" : what == Keys.HOLD ? "Hold" : "")));
+    }
+    @Override protected boolean onKeyEvent(KeyEvent e) {
+        boolean up = e.getKeyCode() == KeyEvent.KEYCODE_VOLUME_UP;
+        if (!up && e.getKeyCode() != KeyEvent.KEYCODE_VOLUME_DOWN) return false;
+        Keys k = up ? volumeUp : volumeDown;
+        if (e.getAction() == KeyEvent.ACTION_DOWN) {
+            if (e.getRepeatCount() > 0) return taken.contains(e.getKeyCode());
+            // Calls and alarms need the real buttons, and in a camera they take the picture.
+            if (!k.mapped() || onCall() || !camerasInUse.isEmpty() || TimerActivity.ringing) return false;
+            taken.add(e.getKeyCode());
+            k.down(e.getEventTime());
+        } else {
+            if (!taken.remove(e.getKeyCode())) return false;
+            k.up(e.getEventTime());
+        }
+        plan(k, up);
+        return true;
+    }
+    private void tick(Keys k, boolean up) { k.tick(SystemClock.uptimeMillis()); plan(k, up); }
+    private void plan(Keys k, boolean up) {
+        handler.removeCallbacks(up ? keyUp : keyDown);
+        if (k.next() >= 0) handler.postAtTime(up ? keyUp : keyDown, k.next());
+    }
+
+    // Power button
+
     /**
-     * Apps can't see the power button, only the display, which follows it steadily: off shows about 0.13 s after the press,
-     * on up to 0.35 s after. So these limits mean two presses within roughly 0.3 s. Half a second apart is somebody
+     * Apps can't see the power button, only the display, which follows it steadily: on a OnePlus 7T, off shows about 0.13 s after
+     * the press and on up to 0.35 s after. So these limits mean two presses within roughly 0.3 s. Half a second apart is somebody
      * changing their mind, not a double press. (The SCREEN_OFF broadcast can't be used: it can be 1 s late.)
      */
-    private static final long ON_OFF_MS = 400, OFF_ON_MS = 400;
+    private static final long TWICE_MS = 400;
     private long switchedAt, ignoreUntil;
-    private boolean voiceWanted, lit = true;
+    private boolean lit = true;
+    private boolean screenOn() { Display d = getSystemService(DisplayManager.class).getDisplay(Display.DEFAULT_DISPLAY); return d != null && d.getState() == Display.STATE_ON; }
     private final DisplayManager.DisplayListener display = new DisplayManager.DisplayListener() {
         @Override public void onDisplayAdded(int id) { }
         @Override public void onDisplayRemoved(int id) { }
         @Override public void onDisplayChanged(int id) {
             if (id != Display.DEFAULT_DISPLAY) return;
-            boolean on = getSystemService(DisplayManager.class).getDisplay(id).getState() == Display.STATE_ON;
+            boolean on = screenOn();
             if (on == lit) return;
             lit = on;
             if (on) handler.postDelayed(GuardService.this::takeBackHome, 500); // Plain may have restarted while the screen was off.
-            switched(on);
+            switched();
         }
     };
-
-    private void switched(boolean on) {
+    private void switched() {
         long now = SystemClock.elapsedRealtime(), gap = now - switchedAt;
-        boolean ours = now < ignoreUntil, twice = !ours && switchedAt != 0 && gap <= (on ? OFF_ON_MS : ON_OFF_MS);
+        boolean ours = now < ignoreUntil, twice = !ours && switchedAt != 0 && gap <= TWICE_MS;
         switchedAt = ours || twice ? 0 : now;
-        android.util.Log.i("Plain", "display " + (on ? "on" : "off") + " after " + gap + (twice ? " double press" : ""));
-        if (!twice || getSystemService(AudioManager.class).getMode() != AudioManager.MODE_NORMAL) return;
+        String spec = Triggers.get(this, "power2");
+        if (!twice || spec.isEmpty() || spec.equals("none") || onCall()) return;
         ignoreUntil = now + 2000; // The wake-up below is ours, not a press.
         // Pressed twice from a dark screen, the phone has just gone back to sleep, so wake it.
-        getSystemService(PowerManager.class).newWakeLock(PowerManager.SCREEN_BRIGHT_WAKE_LOCK | PowerManager.ACQUIRE_CAUSES_WAKEUP, "plain:voice").acquire(3000);
-        handler.postDelayed(() -> {
-            if (!getSystemService(KeyguardManager.class).isKeyguardLocked()) { startVoice(); return; }
-            voiceWanted = true;
-            startActivity(new Intent(this, LockActivity.class).putExtra("unlock", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-        }, 400);
+        getSystemService(PowerManager.class).newWakeLock(PowerManager.SCREEN_BRIGHT_WAKE_LOCK | PowerManager.ACQUIRE_CAUSES_WAKEUP, "plain:power").acquire(3000);
+        handler.postDelayed(() -> press(spec), 400);
     }
 
-    /** Claude's own "Start voice" shortcut. Android lets the default home app launch it. */
-    private void startVoice() {
-        try {
-            getSystemService(LauncherApps.class).startShortcut("com.anthropic.claude", "quick_action_voice", null, null, android.os.Process.myUserHandle());
-        } catch (ActivityNotFoundException | IllegalStateException | SecurityException e) {
-            android.util.Log.w("Plain", "voice", e);
-            Intent claude = getPackageManager().getLaunchIntentForPackage("com.anthropic.claude");
-            if (claude != null) startActivity(claude);
-            Toast.makeText(this, "Couldn't start Claude voice", Toast.LENGTH_SHORT).show();
-        }
-    }
-    private final SensorEventListener walk = new SensorEventListener() {
-        @Override public void onAccuracyChanged(Sensor s, int a) { }
-        @Override public void onSensorChanged(SensorEvent e) {
-            Steps s = Store.steps(GuardService.this);
-            boolean had = s.earned(Store.today());
-            s.read(Store.today(), (long) e.values[0]);
-            Store.save(GuardService.this, s);
-            android.util.Log.i("Plain", "steps today " + s.on(Store.today()));
-            if (!had && s.earned(Store.today())) Toast.makeText(GuardService.this, Steps.GOAL + " steps! 15 more Instagram minutes today", Toast.LENGTH_LONG).show();
-        }
-    };
-    private final Runnable slider = this::sliderMoved;
-    private static final String ZEN = "com.oneplus.brickmode";
-    private static final String ZEN_TIME = "60 minutes";
-    private int zenTries;
-    private boolean zenPressed;
-    /** Presses Zen Mode's own start button, only after a slide to the top, and not if you slid back. */
-    /** True from the start of a Zen session, so the screen is switched off once and you can still wake it. */
-    private boolean zenSession;
-    private final Runnable zenDark = () -> {
-        AccessibilityNodeInfo root = getRootInActiveWindow();
-        if (zenSession && root != null && ZEN.contentEquals(String.valueOf(root.getPackageName()))
-                && getSystemService(AudioManager.class).getMode() == AudioManager.MODE_NORMAL) performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN);
-    };
-    private void zenScreen(String screen) {
-        if (!screen.startsWith(ZEN + ".activity.")) return; // Its pop-ups aren't a change of screen.
-        boolean session = screen.contains("InBreathMode");
-        if (session == zenSession) return;
-        zenSession = session;
-        handler.removeCallbacks(zenDark);
-        // Zen counts down 7 seconds in which you can still cancel; go dark once it has really locked.
-        if (session) handler.postDelayed(zenDark, 8000);
-    }
-    private final Runnable startZen = new Runnable() {
-        @Override public void run() {
-            if (!Store.zen(GuardService.this)) return;
-            AccessibilityNodeInfo root = getRootInActiveWindow();
-            if (root != null && ZEN.contentEquals(String.valueOf(root.getPackageName()))) {
-                // One step per pass: open the time menu, pick the time, then start. Never starts on any other time.
-                AccessibilityNodeInfo go = null, wanted = null, other = null;
-                for (AccessibilityNodeInfo n : root.findAccessibilityNodeInfosByText("s Go")) go = n;
-                for (AccessibilityNodeInfo n : root.findAccessibilityNodeInfosByText("minute")) {
-                    if (ZEN_TIME.contentEquals(n.getText() == null ? "" : n.getText())) wanted = n; else if (n.getText() != null) other = n;
-                }
-                if (zenPressed) {
-                    // Zen Mode may show its rules page before starting; its OK is the last step.
-                    for (AccessibilityNodeInfo n : root.findAccessibilityNodeInfosByText("OK"))
-                        if ("OK".contentEquals(n.getText() == null ? "" : n.getText()) && press(n)) return;
-                }
-                if (go != null && wanted != null) zenPressed = press(go);
-                else if (!zenPressed && go != null && other != null) press(other);
-                else if (!zenPressed && wanted != null) press(wanted);
-            }
-            if (++zenTries < 14) handler.postDelayed(this, 600);
-            else if (!zenPressed) Toast.makeText(GuardService.this, "Zen Mode didn't start", Toast.LENGTH_LONG).show();
-        }
-    };
-    private final Runnable tick = new Runnable() {
-        @Override public void run() { count(); check(); enforce(); if (instagram) handler.postDelayed(this, 5000); }
-    };
+    // Screen off, unlock, and the sound switch
 
-    @Override protected void onServiceConnected() {
-        running = this;
-        Store.migrate(this);
-        IntentFilter f = new IntentFilter(Intent.ACTION_SCREEN_OFF);
-        f.addAction(Intent.ACTION_USER_PRESENT);
-        f.addAction(AudioManager.RINGER_MODE_CHANGED_ACTION);
-        wasZen = Store.zen(this);
-        wasCalm = Store.calm(this);
-        registerReceiver(screen, f);
-        SensorManager sensors = getSystemService(SensorManager.class);
-        Sensor counter = sensors.getDefaultSensor(Sensor.TYPE_STEP_COUNTER);
-        if (counter != null) sensors.registerListener(walk, counter, SensorManager.SENSOR_DELAY_NORMAL, 30_000_000);
-        lit = getSystemService(DisplayManager.class).getDisplay(Display.DEFAULT_DISPLAY).getState() == Display.STATE_ON;
-        getSystemService(DisplayManager.class).registerDisplayListener(display, handler);
-        Store.repair(this);
-        for (String key : new String[]{android.provider.Settings.Global.AUTO_TIME, android.provider.Settings.Global.AUTO_TIME_ZONE})
-            getContentResolver().registerContentObserver(android.provider.Settings.Global.getUriFor(key), false, repair);
-        colour();
-        handler.postDelayed(this::takeBackHome, 700);
-        getSystemService(CameraManager.class).registerAvailabilityCallback(cameras, handler);
-    }
-
-    private static final String CLOCK = "com.oneplus.deskclock";
-    private Runnable alarmStep;
-
-    /** The Clock app ignores Android's "turn off" request, so open its alarm page, flip that alarm's own switch and come back. */
-    void setAlarm(String time, boolean on) {
-        if (alarmStep != null || time == null || time.isEmpty()) return;
-        try { startActivity(new Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
-        catch (ActivityNotFoundException | SecurityException e) { Toast.makeText(this, "Can't open the alarms", Toast.LENGTH_SHORT).show(); return; }
-        alarmStep = new Runnable() {
-            private int tries;
-            private boolean pressed;
-            @Override public void run() {
-                AccessibilityNodeInfo sw = alarmSwitch(time, pressed ? null : !on);
-                if (sw != null && sw.isChecked() == on) {
-                    SharedPreferences.Editor e = Store.prefs(GuardService.this).edit();
-                    (on ? e.remove("alarmOff") : e.putString("alarmOff", time)).apply();
-                    alarmStep = null;
-                    showHome();
-                    return;
-                }
-                if (sw != null && !pressed) pressed = sw.performAction(AccessibilityNodeInfo.ACTION_CLICK);
-                if (++tries < 20) { handler.postDelayed(this, 250); return; }
-                // Left on the alarm page on purpose, so the real state is in front of you.
-                alarmStep = null;
-                if (on) Store.prefs(GuardService.this).edit().remove("alarmOff").apply(); // It may have been deleted there.
-                Toast.makeText(GuardService.this, "Couldn't switch the " + time + " alarm. Please do it here.", Toast.LENGTH_LONG).show();
-            }
-        };
-        handler.postDelayed(alarmStep, 400);
-    }
-
-    /** The switch of the alarm at this time; with two at the same time, the one in the given state if there is one. */
-    private AccessibilityNodeInfo alarmSwitch(String time, Boolean state) {
-        AccessibilityNodeInfo root = getRootInActiveWindow(), hit = null;
-        if (root == null || !CLOCK.contentEquals(String.valueOf(root.getPackageName()))) return null;
-        for (AccessibilityNodeInfo n : root.findAccessibilityNodeInfosByViewId(CLOCK + ":id/digital_clock")) {
-            if (n.getText() == null || !time.equals(n.getText().toString().trim())) continue;
-            for (AccessibilityNodeInfo p = n.getParent(); p != null; p = p.getParent()) {
-                List<AccessibilityNodeInfo> s = p.findAccessibilityNodeInfosByViewId(CLOCK + ":id/onoff");
-                if (s.isEmpty()) continue;
-                if (s.size() == 1) { if (state != null && s.get(0).isChecked() == state) return s.get(0); if (hit == null) hit = s.get(0); }
-                break;
+    private final BroadcastReceiver phone = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) {
+            if (Intent.ACTION_SCREEN_OFF.equals(i.getAction())) {
+                watch(Set.of());
+                // This can arrive after your double-press action is already on its way up; don't push it aside.
+                if (SystemClock.elapsedRealtime() < ignoreUntil) return;
+                wanted = "";
+                Grey.forNow = false;
+                if (onCall()) return;
+                if (Store.get(c, "wakeHome", false)) showHome();
+                if (Store.get(c, "lock", false) && getSystemService(KeyguardManager.class).isDeviceSecure())
+                    startActivity(new Intent(c, LockActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION));
+            } else if (Intent.ACTION_USER_PRESENT.equals(i.getAction())) {
+                String spec = wanted;
+                wanted = "";
+                if (!spec.isEmpty()) Actions.run(GuardService.this, spec);
+                check();
+            } else if (!isInitialStickyBroadcast()) {
+                // An alert slider going from ring to silent passes through vibrate; wait for it to settle.
+                handler.removeCallbacks(soundMoved);
+                handler.postDelayed(soundMoved, 400);
             }
         }
-        return hit;
+    };
+    private String sound = "";
+    private String sound() {
+        switch (getSystemService(AudioManager.class).getRingerMode()) { case AudioManager.RINGER_MODE_SILENT: return "silent"; case AudioManager.RINGER_MODE_VIBRATE: return "vibrate"; default: return "ring"; }
     }
+    private final Runnable soundMoved = () -> {
+        String now = sound();
+        if (now.equals(sound)) return;
+        sound = now;
+        oneplus.cancelZen();
+        if (CalmActivity.showing != null) CalmActivity.showing.finish();
+        String spec = Triggers.get(this, now);
+        if (!getSystemService(PowerManager.class).isInteractive() || onCall() || locked() && !Actions.worksLocked(spec)) return;
+        Actions.run(this, spec);
+    };
 
-    /** When Plain restarts, Android shows OnePlus's launcher in its place. Step back in front of it. */
+    void showHome() { startActivity(HomeActivity.intent(this).putExtra("show", "")); }
+
+    private Set<String> launchers = Set.of();
+    /** When Plain restarts, Android shows the phone's own launcher in its place. Step back in front of it. */
     private void takeBackHome() {
         AccessibilityNodeInfo root = getRootInActiveWindow();
-        if (root != null && "com.android.launcher".contentEquals(String.valueOf(root.getPackageName()))) showHome();
+        if (root != null && launchers.contains(String.valueOf(root.getPackageName())) && HomeActivity.isHome(this)) showHome();
     }
 
-    @Override public boolean onUnbind(Intent i) {
-        setInstagram(false);
-        Context app = getApplicationContext();
-        handler.postDelayed(() -> Store.repair(app), 1500); // If it was switched off in Settings.
-        if (running == this) { running = null; unregisterReceiver(screen); getContentResolver().unregisterContentObserver(repair); getSystemService(SensorManager.class).unregisterListener(walk); getSystemService(DisplayManager.class).unregisterDisplayListener(display); getSystemService(CameraManager.class).unregisterAvailabilityCallback(cameras); }
-        return super.onUnbind(i);
-    }
+    // The app in front
+
+    /** Browsers and the id of their address bar. */
+    private static final Map<String, String> BROWSERS = Map.of("com.brave.browser", "url_bar", "com.android.chrome", "url_bar", "com.chrome.beta", "url_bar", "com.microsoft.emmx", "url_bar",
+        "com.vivaldi.browser", "url_bar", "com.kiwibrowser.browser", "url_bar", "com.sec.android.app.sbrowser", "location_bar_edit_text", "org.mozilla.firefox", "mozac_browser_toolbar_url_view");
 
     @Override public void onAccessibilityEvent(AccessibilityEvent e) {
+        String pkg = String.valueOf(e.getPackageName()), screen = String.valueOf(e.getClassName());
+        boolean moved = e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED;
         // WhatsApp closes the camera before showing the photo you just took, so go by its screen there.
-        if (e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && "com.whatsapp".contentEquals(String.valueOf(e.getPackageName()))) {
-            String screen = String.valueOf(e.getClassName()).toLowerCase(java.util.Locale.ROOT);
-            if (screen.startsWith("com.whatsapp")) {
-                whatsappPhoto = screen.contains("camera") || screen.contains("composer");
-                if (front.equals("com.whatsapp")) colour();
-            }
+        if (moved && pkg.equals("com.whatsapp") && screen.startsWith("com.whatsapp")) {
+            String s = screen.toLowerCase(Locale.ROOT);
+            whatsappPhoto = s.contains("camera") || s.contains("composer");
+            if (front.equals(pkg)) colour();
         }
-        if (e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && ZEN.contentEquals(String.valueOf(e.getPackageName())))
-            zenScreen(String.valueOf(e.getClassName()));
-        if (e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && SETTINGS.contentEquals(String.valueOf(e.getPackageName()))) {
-            String screen = String.valueOf(e.getClassName());
-            if (screen.startsWith("com.")) adminPage = screen.contains("DeviceAdmin"); // Not its pop-ups, which are android.*
-        }
-        if (GUARDED.contains(String.valueOf(e.getPackageName()))) keepOut();
+        if (moved && pkg.equals(OnePlus.ZEN)) oneplus.screen(screen);
+        fence.see(e);
         // Page changes only matter in browsers; everywhere else just follow app switches.
-        if (e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || BROWSERS.contains(String.valueOf(e.getPackageName()))) check();
+        if (moved || BROWSERS.containsKey(pkg)) check();
     }
 
     private void check() {
@@ -266,171 +248,111 @@ public class GuardService extends AccessibilityService {
         String pkg = root.getPackageName().toString();
         // Shade, volume panel, keyboards and system pop-ups sit on top of an app; they are not a switch.
         if (pkg.equals("com.android.systemui") || pkg.equals("android") || pkg.contains("inputmethod")) return;
-        if (!pkg.equals(front)) {
-            front = pkg;
-            colour();
-        }
-        if (pkg.equals("com.android.launcher") && !zenSession && Store.locked(this) && !getSystemService(android.app.role.RoleManager.class).isRoleHeld(android.app.role.RoleManager.ROLE_HOME)) showHome();
-        setInstagram(pkg.equals(Store.INSTAGRAM) || BROWSERS.contains(pkg) && onInstagramSite(pkg, root) || instagramBeside());
+        if (!pkg.equals(front)) { front = pkg; colour(); }
+        if (launchers.contains(pkg) && !oneplus.inZen() && Store.locked(this) && !HomeActivity.isHome(this)) showHome();
+        if (!limits.isEmpty() || !watching.isEmpty()) watch(limitedNow(pkg, root));
         enforce();
     }
 
+    // Colour
+
+    private boolean whatsappPhoto;
+    private final Set<String> camerasInUse = new HashSet<>();
+    private final CameraManager.AvailabilityCallback cameras = new CameraManager.AvailabilityCallback() {
+        @Override public void onCameraUnavailable(String id) { camerasInUse.add(id); colour(); }
+        @Override public void onCameraAvailable(String id) { camerasInUse.remove(id); colour(); }
+    };
+    void colourForNow() {
+        if (!Grey.forNow && Store.locked(this)) { Actions.say(this, "Strict mode is on, so no extra colour"); return; }
+        Grey.forNow = !Grey.forNow;
+        colour();
+        Actions.say(this, Grey.forNow ? "Colour until the screen goes off" : "Back to black and white");
+    }
     /** Colour for the chosen apps, and for any app while it has the camera open (video calls, scanning to pay). */
     void colour() {
-        if (CalmActivity.showing != null) { Store.colour(this, true); return; }
+        if (!Grey.on(this)) return;
+        if (CalmActivity.showing != null) { Grey.colour(this, true); return; }
         if (front.isEmpty()) return;
         // On Plain's own screens the camera is only ever face unlock.
-        boolean camera = !camerasInUse.isEmpty() && !front.equals(getPackageName());
-        boolean photo = whatsappPhoto && front.equals("com.whatsapp");
-        Store.colour(this, camera || photo || Store.wantsColour(this, front));
+        if (front.equals(getPackageName())) { Grey.home(this); return; }
+        boolean camera = Store.get(this, "greyCamera", true) && (!camerasInUse.isEmpty() || whatsappPhoto && front.equals("com.whatsapp"));
+        Grey.colour(this, camera || Grey.wants(this, front));
     }
 
-    private static boolean press(AccessibilityNodeInfo n) {
-        for (; n != null; n = n.getParent()) if (n.isClickable()) return n.performAction(AccessibilityNodeInfo.ACTION_CLICK);
-        return false;
-    }
+    // Daily limits
 
-    private void sliderMoved() {
-        boolean zen = Store.zen(this);
-        handler.removeCallbacks(startZen);
-        colour();
-        check();
-        if (zen && !wasZen && getSystemService(PowerManager.class).isInteractive() && !getSystemService(KeyguardManager.class).isKeyguardLocked()
-                && getSystemService(AudioManager.class).getMode() == AudioManager.MODE_NORMAL) { openZen(this); zenTries = 0; zenPressed = false; handler.postDelayed(startZen, 2000); }
-        wasZen = zen;
-        boolean calm = Store.calm(this);
-        if (!calm && CalmActivity.showing != null) CalmActivity.showing.finish();
-        if (calm && !wasCalm && getSystemService(PowerManager.class).isInteractive() && !getSystemService(KeyguardManager.class).isKeyguardLocked()
-                && getSystemService(AudioManager.class).getMode() == AudioManager.MODE_NORMAL)
-            startActivity(new Intent(this, CalmActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-        wasCalm = calm;
-    }
-
-    /** Opens OnePlus Zen Mode ready to go. The lock itself is Zen Mode's; startZen presses its button. */
-    static void openZen(Context c) {
-        try {
-            c.startActivity(new Intent().setClassName("com.oneplus.brickmode", "com.oneplus.brickmode.activity.MainControlActivity")
-                // Otherwise it reopens on whatever page was last left open, with no start button.
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
-        } catch (ActivityNotFoundException | SecurityException e) { Toast.makeText(c, "Zen Mode isn't available", Toast.LENGTH_SHORT).show(); }
-    }
-
-    /** Browsers that share Chrome's address bar. */
-    private static final Set<String> BROWSERS = Set.of(BRAVE, "com.android.chrome", "com.chrome.beta", "com.microsoft.emmx", "com.vivaldi.browser", "com.kiwibrowser.browser");
-    private static final String SETTINGS = "com.android.settings", INSTALLER = "com.google.android.packageinstaller", ROLES = "com.google.android.permissioncontroller";
-    private static final Set<String> GUARDED = Set.of(SETTINGS, INSTALLER, ROLES);
-
-    /** Split screen or a floating window: Instagram counts even while you are touching the other app. */
-    private boolean instagramBeside() {
-        List<AccessibilityWindowInfo> apps = new ArrayList<>();
-        for (AccessibilityWindowInfo w : getWindows()) if (w.getType() == AccessibilityWindowInfo.TYPE_APPLICATION) apps.add(w);
-        if (apps.size() < 2) return false;
-        for (AccessibilityWindowInfo w : apps) {
-            AccessibilityNodeInfo root = w.getRoot();
-            if (root != null && Store.INSTAGRAM.contentEquals(String.valueOf(root.getPackageName()))) return true;
-        }
-        return false;
-    }
-
-    private static int exactly(AccessibilityNodeInfo root, String text) {
-        int n = 0;
-        for (AccessibilityNodeInfo i : root.findAccessibilityNodeInfosByText(text)) if (i.getText() != null && text.contentEquals(i.getText())) n++;
-        return n;
-    }
-    /** The few system pages that could switch Plain off or remove it. Told apart by structure, not wording, so any language works. */
-    private boolean tampering() {
-        AccessibilityNodeInfo root = getRootInActiveWindow();
-        if (root == null) return false;
-        switch (String.valueOf(root.getPackageName())) {
-            case SETTINGS:
-                if (adminPage || !root.findAccessibilityNodeInfosByViewId(SETTINGS + ":id/active_state").isEmpty()
-                        || !root.findAccessibilityNodeInfosByViewId(SETTINGS + ":id/admin_name").isEmpty()) return true;
-                // Plain's own app info page.
-                if (!root.findAccessibilityNodeInfosByViewId(SETTINGS + ":id/middle_button").isEmpty())
-                    for (AccessibilityNodeInfo n : root.findAccessibilityNodeInfosByViewId(SETTINGS + ":id/app_name")) if ("Plain".contentEquals(String.valueOf(n.getText()))) return true;
-                // Its accessibility page says the name twice, the list of services only once.
-                return exactly(root, LABEL) > 1;
-            case INSTALLER: return exactly(root, "Plain") > 0;
-            case ROLES: // Choosing the home app.
-                if (exactly(root, "Plain") == 0) return false;
-                for (AccessibilityNodeInfo n : root.findAccessibilityNodeInfosByViewId("android:id/checkbox")) if ("android.widget.RadioButton".contentEquals(String.valueOf(n.getClassName()))) return true;
-                return false;
-            default: return false;
-        }
-    }
-    private static final String LABEL = "Plain: colour and Instagram limit"; // As in the manifest.
-    private boolean adminPage; // The list of phone admin apps, where Plain's uninstall protection could be removed.
-    private long keptOutAt;
-    private void keepOut() {
-        if (SystemClock.elapsedRealtime() - keptOutAt < 700 || !Store.locked(this) || !tampering()) return;
-        keptOutAt = SystemClock.elapsedRealtime();
-        // Back first, so the rest of Settings stays usable; home if that wasn't enough.
-        performGlobalAction(GLOBAL_ACTION_BACK);
-        Toast.makeText(this, "Strict mode is on", Toast.LENGTH_SHORT).show();
-        handler.postDelayed(() -> { if (Store.locked(this) && tampering()) performGlobalAction(GLOBAL_ACTION_HOME); }, 750);
-    }
-    private final android.database.ContentObserver repair = new android.database.ContentObserver(handler) {
-        @Override public void onChange(boolean self) { Store.repair(GuardService.this); }
+    private Map<String, Integer> limits = Map.of();
+    private Set<String> watching = Set.of();
+    private long since;
+    private final Runnable tick = new Runnable() {
+        @Override public void run() { count(); check(); if (!watching.isEmpty()) handler.postDelayed(this, 5000); }
     };
 
-    private static boolean onInstagramSite(String browser, AccessibilityNodeInfo root) {
-        List<AccessibilityNodeInfo> bar = root.findAccessibilityNodeInfosByViewId(browser + ":id/url_bar");
-        if (bar.isEmpty()) return false;
-        AccessibilityNodeInfo n = bar.get(0);
-        return !n.isFocused() && n.getText() != null && Limit.isInstagramUrl(n.getText().toString());
+    /** The limited apps on screen: in front, as a website, or beside another app. */
+    private Set<String> limitedNow(String pkg, AccessibilityNodeInfo root) {
+        Set<String> s = new HashSet<>();
+        if (limits.containsKey(pkg)) s.add(pkg);
+        if (BROWSERS.containsKey(pkg)) {
+            List<AccessibilityNodeInfo> bar = root.findAccessibilityNodeInfosByViewId(pkg + ":id/" + BROWSERS.get(pkg));
+            if (!bar.isEmpty() && !bar.get(0).isFocused() && bar.get(0).getText() != null)
+                for (String app : limits.keySet()) if (Sites.match(app, bar.get(0).getText().toString())) s.add(app);
+        }
+        List<AccessibilityWindowInfo> apps = new ArrayList<>();
+        for (AccessibilityWindowInfo w : getWindows()) if (w.getType() == AccessibilityWindowInfo.TYPE_APPLICATION) apps.add(w);
+        if (apps.size() > 1) for (AccessibilityWindowInfo w : apps) {
+            AccessibilityNodeInfo r = w.getRoot();
+            if (r != null && limits.containsKey(String.valueOf(r.getPackageName()))) s.add(r.getPackageName().toString());
+        }
+        return s;
     }
-
-    private void setInstagram(boolean now) {
-        if (now == instagram) return;
-        if (instagram) count();
-        instagram = now;
+    private void watch(Set<String> now) {
+        if (now.equals(watching)) return;
+        count();
+        watching = now;
         since = SystemClock.elapsedRealtime();
         handler.removeCallbacks(tick);
-        if (now) handler.postDelayed(tick, 5000);
+        if (!now.isEmpty()) handler.postDelayed(tick, 5000);
     }
-
     private void count() {
-        if (!instagram) return;
-        long now = SystemClock.elapsedRealtime();
-        int s = (int) ((now - since) / 1000);
+        if (watching.isEmpty()) return;
+        int s = (int) ((SystemClock.elapsedRealtime() - since) / 1000);
+        if (s <= 0) return;
         since += s * 1000L;
-        Limit l = Store.limit(this);
-        l.add(Store.today(), s);
+        Limit l = Store.used(this);
+        for (String app : watching) {
+            int before = Store.left(this, app);
+            l.add(Store.today(), app, s);
+            if (before > 60 && before - s <= 60 && before - s > 0) Actions.say(this, "One more minute on " + Apps.label(this, app));
+        }
         Store.save(this, l);
     }
-
     private void enforce() {
-        if (!instagram || !Store.limit(this).over(Store.today())) return;
-        setInstagram(false);
-        String browser = front;
-        boolean website = BROWSERS.contains(browser);
-        front = "";
-        if (website) {
-            // Going home would leave Instagram as Brave's open tab and shut you out of the whole browser.
-            try { startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("about:blank"))
-                .setClassName(browser, "com.google.android.apps.chrome.Main").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
-            catch (ActivityNotFoundException | SecurityException e) { performGlobalAction(GLOBAL_ACTION_HOME); }
-        } else performGlobalAction(GLOBAL_ACTION_HOME);
-        Toast.makeText(this, Store.instagramDone(this), Toast.LENGTH_LONG).show();
+        for (String app : watching) {
+            if (!Store.over(this, app)) continue;
+            watch(Set.of());
+            String was = front;
+            front = "";
+            String done = Store.done(this, app);
+            // Going home would leave the site as the browser's open tab and shut you out of the whole browser.
+            if (was.equals(app) || !"url_bar".equals(BROWSERS.get(was)) || !blank(was)) performGlobalAction(GLOBAL_ACTION_HOME);
+            Actions.say(this, done);
+            return;
+        }
+    }
+    private boolean blank(String browser) {
+        try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("about:blank")).setClassName(browser, "com.google.android.apps.chrome.Main").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return true; }
+        catch (ActivityNotFoundException | SecurityException e) { return false; }
     }
 
-    /** With no lock on the phone, the power button always wakes to the home screen. Calls stay where they are. */
-    private void goHome() {
-        if (getSystemService(KeyguardManager.class).isDeviceSecure() || getSystemService(AudioManager.class).getMode() != AudioManager.MODE_NORMAL) return;
-        showHome();
-    }
-
-    private void showHome() {
-        startActivity(new Intent(this, HomeActivity.class).setAction(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION));
-    }
-
-    private void showLock() {
-        if (!Store.prefs(this).getBoolean("lock", false)) return;
-        if (!getSystemService(KeyguardManager.class).isDeviceSecure()) return;
-        // Never get in the way of a call.
-        if (getSystemService(AudioManager.class).getMode() != AudioManager.MODE_NORMAL) return;
-        startActivity(new Intent(this, LockActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION));
-    }
-
-    @Override public void onInterrupt() { }
+    private boolean walking;
+    private final SensorEventListener walk = new SensorEventListener() {
+        @Override public void onAccuracyChanged(Sensor s, int a) { }
+        @Override public void onSensorChanged(SensorEvent e) {
+            boolean had = Store.walked(GuardService.this);
+            Steps s = Store.steps(GuardService.this);
+            s.read(Store.today(), (long) e.values[0]);
+            Store.save(GuardService.this, s);
+            if (!had && Store.walked(GuardService.this)) Actions.say(GuardService.this, Store.goal(GuardService.this) + " steps! " + Store.bonus(GuardService.this) + " more minutes for today");
+        }
+    };
 }

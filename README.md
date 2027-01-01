@@ -1,69 +1,77 @@
-<p align="center"><img src="docs/banner.png" alt="Plain: a home screen that makes your phone boring again. Two phones show a black screen with a clock and a short list of app names, and the full app list." width="100%"></p>
+<p align="center"><img src="docs/banner.png" alt="Plain: a home screen that makes your phone boring again, shown in four of its themes." width="100%"></p>
 
 <p align="center">
   <a href="../../releases/latest/download/Plain.apk"><b>Download the APK</b></a> &nbsp;·&nbsp;
   <a href="#install">Install</a> &nbsp;·&nbsp;
+  <a href="#buttons">Buttons</a> &nbsp;·&nbsp;
   <a href="#before-you-turn-on-strict-mode">Strict mode</a> &nbsp;·&nbsp;
   <a href="#build">Build it yourself</a>
 </p>
 
-Plain is an Android home screen for people who want their smartphone to act more like a dumb phone. All your apps still work. They just stop pulling at you.
+Plain is an Android home screen for people who want their smartphone to act more like a dumb phone. All your apps still work. They just stop pulling at you. It starts as a short list of words, and you can change every part of it.
 
-<table>
-  <tr>
-    <td width="25%"><img src="docs/home.png" alt="Home screen with the time, date, weather, alarm and timer switches, and a list of app names"></td>
-    <td width="25%"><img src="docs/apps.png" alt="The full app list with an A to Z strip on the right"></td>
-    <td width="25%"><img src="docs/limit.png" alt="Instagram marked as done, with a message to walk 760 more steps for 15 more minutes"></td>
-    <td width="25%"><img src="docs/strict.png" alt="A message saying Strict mode is on and takes 24 hours to switch off"></td>
-  </tr>
-  <tr>
-    <td valign="top"><b>Just words</b><br>Clock, weather, alarm, a 30-minute timer and the few apps you need.</td>
-    <td valign="top"><b>Swipe for the rest</b><br>Swipe left for every app. Slide down the A–Z strip to jump.</td>
-    <td valign="top"><b>Walk for more</b><br>Instagram gets 15 minutes a day. 2,000 steps earn 15 more.</td>
-    <td valign="top"><b>Hard to quit</b><br>Strict mode stops you from removing Plain in a weak moment.</td>
-  </tr>
-</table>
+## Make it yours
 
-## Black and white, until you need colour
+<img src="docs/themes.png" alt="Six home pages: Plain, Paper, Handset, Terminal, Ink and Clay" width="100%">
 
-<img src="docs/colour.png" alt="A social feed in grey next to a camera in full colour" width="100%">
+- **Ten themes**, or your own colours. On Android 12 and newer it can match your phone.
+- **Eight fonts**, from light to typewriter to pixels.
+- **Eight drawn wallpapers** that take on the theme's colours, or your own photo.
+- **Your layout:** left, centre or right, three clock styles, size, spacing and letters, and which lines show at all.
+- **Anything can be a line on the home page:** an app, a chat or playlist inside an app, someone to call, the torch, a timer.
 
-You choose which apps open in colour. Any app turns to colour while it uses the camera, so video calls and scanning to pay still look right.
+Hold an empty part of the home page to change things. Hold a name to rename, move or remove it.
 
-## The alert slider does more
+## Buttons
 
-<img src="docs/slider.png" alt="Slider at the top starts Zen, in the middle is normal, at the bottom starts a breathing exercise" width="100%">
+<img src="docs/buttons.png" alt="The page for choosing what each button does" width="30%" align="right">
 
-This part is for OnePlus phones. Zen uses OnePlus's own Zen Mode, and you get 7 seconds to cancel. The breathing exercise looks like this, with a vibration that grows as you breathe in and fades as you breathe out:
+Each of these can open an app, call someone, or do one of more than 20 things such as the torch, the camera, play or pause, locking the phone or Do Not Disturb.
+
+| | |
+|---|---|
+| **Volume up and down** | Press, press twice, or hold, while the screen is on |
+| **Power** | Press twice, or hold |
+| **Sound switch** | Going to ring, vibrate or silent, from an alert slider or the volume panel |
+| **Home page** | Swipe up, down, left or right, double tap, or press Home again |
+| **Lock screen** | Two corners |
+
+Android doesn't let any app change a single press of the power button. Calls, alarms and the camera always keep the normal volume buttons.
+
+<br clear="right">
+
+## Use your phone less
+
+- **Daily limits** for any app. The website counts too, in Chrome, Brave, Edge, Firefox, Samsung Internet and similar browsers.
+- **Walk for more.** Reach your step goal and every limit gets longer for the day.
+- **Black and white.** The whole phone goes grey except the apps you choose, and anything using the camera. This one needs a computer once, see below.
+- **Breathing exercise**, with a vibration that grows as you breathe in and fades as you breathe out.
+- **Strict mode** stops you from undoing all this in a weak moment.
 
 <p align="center"><img src="docs/breathe.svg" alt="A circle that grows for 4 seconds, holds for 4 and shrinks for 6" width="70%"></p>
 
-## Also inside
-
-- **Instagram's website counts too**, in Brave, Chrome and similar browsers.
-- **Press power twice** to start a voice chat in the Claude app, if it's installed.
-- **No internet permission.** Everything Plain remembers stays on the phone.
+**No internet permission.** Everything Plain remembers stays on the phone.
 
 ## Install
 
-> Built for a OnePlus 7T on Android 12, and only tested there. It needs Android 10 or newer.
+It needs Android 10 or newer.
 
-1. Download [`Plain.apk`](../../releases/latest/download/Plain.apk) and install it.
-2. Press Home and choose **Plain**.
-3. Tap **Tap to turn on Plain in Accessibility** and turn Plain on. This is how it sees which app is open. On Android 13 or newer you may first need App info → ⋮ → **Allow restricted settings**.
-4. Turn on USB debugging, connect the phone to a computer with [adb](https://developer.android.com/tools/adb), and run these once:
+1. Download [`Plain.apk`](../../releases/latest/download/Plain.apk) and open it on the phone.
+2. Open Plain and follow the five short steps.
+
+Buttons, limits and the lock screen need Plain switched on in Android's Accessibility settings. Plain explains why before it asks. On Android 13 or newer you may first need App info → ⋮ → **Allow restricted settings**.
+
+**For black and white**, turn on USB debugging, connect the phone to a computer with [adb](https://developer.android.com/tools/adb), and run this once:
 
 ```bash
 adb shell pm grant local.plain android.permission.WRITE_SECURE_SETTINGS
 ```
 
-```bash
-adb shell pm grant local.plain android.permission.ACTIVITY_RECOGNITION
-```
+**Coming from Plain 3?** Install it over the old one. Your home page, colour apps, Instagram limit, slider and power button carry on as they were.
 
-The first lets Plain switch between colour and black and white. The second lets it count steps.
+### On OnePlus phones
 
-Hold any app name to change what's on the home screen, choose colour apps, or turn on Strict mode.
+Plain finds these by itself: **Zen Mode** as something any button can start, an on and off switch for your next alarm, and the weather from OnePlus's own app.
 
 ## Before you turn on Strict mode
 
@@ -71,15 +79,16 @@ Hold any app name to change what's on the home screen, choose colour apps, or tu
 
 Strict mode is off until you turn it on, and it is meant to be hard to undo. While it's on:
 
+- Limits can only get shorter, and no more apps can be given colour.
 - Plain can't be uninstalled, and the Settings pages that could disable it close by themselves. That includes the whole **Device admin apps** list.
-- Automatic date and time stay on.
-- The way out is to hold any app name → **Strict mode: on** → **Start the 24 hours**. It then switches off for 30 minutes. To remove Plain, choose **Allow uninstalling** in that window and pick another home app.
+- With the black and white permission, automatic date and time stay on too.
+- The way out is **Plain settings** → **Strict mode** → **Start the 24 hours**. It then switches off for 30 minutes. To stop for good, choose **Turn it off for good** in that window.
 
-Safe mode and a factory reset still get around it. If you build Plain yourself, setting `ENABLED = false` in `Strict.java` and installing that build over the old one releases everything at once. This only works with the key that signed the installed copy, so it is not a way out if you installed the APK from Releases.
+It was made on a OnePlus 7T with Android 12. Other phones draw their Settings pages differently, so the guard may have gaps there. Safe mode and a factory reset get around it on every phone. If you build Plain yourself, setting `ENABLED = false` in `Strict.java` and installing that build over the old one releases everything at once. This only works with the key that signed the installed copy, so it is not a way out if you installed the APK from Releases.
 
 ## Build
 
-No Gradle. You need a Mac with Homebrew, `openjdk@17`, and the Android command-line tools with `platforms;android-34` and `build-tools;35.0.0`.
+No Gradle. You need JDK 17 or newer and the Android command-line tools with `platforms;android-34` and `build-tools;35.0.0`, on a Mac or Linux. Set `ANDROID_HOME` if they aren't where Homebrew puts them.
 
 ```bash
 ./build.sh
@@ -87,4 +96,14 @@ No Gradle. You need a Mac with Homebrew, `openjdk@17`, and the Android command-l
 
 This runs the checks in `test/`, then builds and signs `Plain.apk`. The first build creates your own `signing.keystore`. Keep it safe and private: updates only install over a copy signed with the same key.
 
-The pictures on this page are drawings with sample details, made from `docs/images.html` by `docs/make.sh`.
+`./build.sh preview` makes `Plain-preview.apk`, which installs next to the real one.
+
+| Where | What |
+|---|---|
+| `src/local/plain/rules/` | Limits, steps, button timing, colours: plain Java, checked on every build |
+| `Actions.java`, `Triggers.java` | Everything Plain can do, and everything that can start it |
+| `Look.java`, `Wall.java`, `HomeView.java` | Themes, wallpapers and the home page |
+| `GuardService.java` | The accessibility service: buttons, colour, limits |
+| `OnePlus.java` | The only code for one brand of phone |
+
+The pixel font is [VT323](https://github.com/google/fonts/tree/main/ofl/vt323) under the SIL Open Font Licence.
